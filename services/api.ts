@@ -66,6 +66,10 @@ class ApiService {
     try {
       const response = await fetch(url, config);
 
+      // For /auth/me endpoint, suppress console errors for 401 (expected when not logged in)
+      const isAuthMeEndpoint = endpoint === '/auth/me';
+      const shouldSuppressError = isAuthMeEndpoint && response.status === 401;
+
       if (!response.ok) {
         // Try to get JSON response first (for special cases like force password change)
         let responseData = null;
@@ -79,7 +83,18 @@ class ApiService {
         if (response.status === 401) {
           this.clearToken();
           window.dispatchEvent(new Event('auth:expired'));
+          // Don't throw error for /auth/me endpoint - it's expected when not logged in
+          if (endpoint === '/auth/me') {
+            return { success: false, data: null, message: "Not authenticated" };
+          }
           throw new Error("Authentication required");
+        }
+
+        // Handle 423 - Account Locked (Locked)
+        if (response.status === 423 && responseData) {
+          // Return the response data instead of throwing error
+          // This allows login() method to handle it properly
+          return responseData;
         }
 
         // Handle 403 - Check if it's a force password change scenario
@@ -130,6 +145,16 @@ class ApiService {
       method: "POST",
       body: JSON.stringify({ username, password })
     });
+
+    // Handle account locked scenario (423 response with locked: true)
+    if (!response.success && response.data && response.data.locked) {
+      return {
+        success: false,
+        locked: true,
+        data: response.data,
+        message: response.message || `Account is temporarily locked. Please try again in ${response.data.remainingMinutes || 30} minute(s).`
+      };
+    }
 
     // Handle force password change scenario (403 response with requiresPasswordChange)
     if (!response.success && response.data && response.data.requiresPasswordChange) {

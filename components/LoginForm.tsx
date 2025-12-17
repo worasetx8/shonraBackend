@@ -12,6 +12,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isLocked, setIsLocked] = useState(false);
+  const [remainingMinutes, setRemainingMinutes] = useState<number | null>(null);
   
   const [settings, setSettings] = useState({
     website_name: 'Shonra Admin',
@@ -50,7 +52,22 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
       const result = await onLogin(username.trim(), password);
       
       if (!result.success) {
-        setError(result.error || 'Login failed');
+        // If account is locked, disable the form
+        if (result.locked) {
+          setIsLocked(true);
+          setRemainingMinutes(result.remainingMinutes || null);
+          setError(result.error || 'Account is temporarily locked');
+          // Clear password but keep username to show which account is locked
+          setPassword('');
+        } else {
+          setIsLocked(false);
+          setRemainingMinutes(null);
+          setError(result.error || 'Login failed');
+        }
+      } else {
+        // Reset lock status on successful login
+        setIsLocked(false);
+        setRemainingMinutes(null);
       }
     } catch (err: any) {
       setError(err.message || 'Login failed');
@@ -121,9 +138,9 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-12 pr-12 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                  className="w-full pl-12 pr-12 py-3 bg-zinc-800 border border-zinc-700 rounded-lg text-white placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   placeholder="Enter your password"
-                  disabled={loading}
+                  disabled={loading || isLocked}
                 />
                 <button
                   type="button"
@@ -138,16 +155,23 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
 
             {/* Error Message */}
             {error && (
-              <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-3 flex items-center gap-2">
-                <AlertCircle className="w-5 h-5 text-rose-500 flex-shrink-0" />
-                <span className="text-rose-500 text-sm">{error}</span>
+              <div className={`rounded-lg p-3 flex items-center gap-2 ${isLocked ? 'bg-yellow-500/10 border border-yellow-500/20' : 'bg-rose-500/10 border border-rose-500/20'}`}>
+                <AlertCircle className={`w-5 h-5 flex-shrink-0 ${isLocked ? 'text-yellow-500' : 'text-rose-500'}`} />
+                <div className="flex-1">
+                  <span className={`text-sm ${isLocked ? 'text-yellow-500' : 'text-rose-500'}`}>{error}</span>
+                  {isLocked && remainingMinutes && (
+                    <div className="text-yellow-400 text-xs mt-1">
+                      Please wait {remainingMinutes} minute(s) before trying again.
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
             {/* Submit Button */}
             <button
               type="submit"
-              disabled={loading || !username.trim() || !password.trim()}
+              disabled={loading || isLocked || !username.trim() || !password.trim()}
               className="w-full py-3 bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 disabled:from-zinc-700 disabled:to-zinc-700 disabled:cursor-not-allowed text-white font-medium rounded-lg transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/30"
             >
               {loading ? (
@@ -155,6 +179,8 @@ export const LoginForm: React.FC<LoginFormProps> = ({ onLogin }) => {
                   <Loader className="w-5 h-5 animate-spin" />
                   Signing in...
                 </>
+              ) : isLocked ? (
+                'Account Locked'
               ) : (
                 'Sign In'
               )}

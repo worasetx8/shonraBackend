@@ -1,3 +1,4 @@
+ห้ามลบ
 # Troubleshooting: 404 Error สำหรับ Assets Files
 
 ## ปัญหาที่พบบ่อย

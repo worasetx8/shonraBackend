@@ -151,10 +151,14 @@ const AppContent: React.FC = () => {
         setIsAuthenticated(true);
         setCurrentUser(response.data);
       } else {
+        // Not authenticated - silently remove invalid token
         localStorage.removeItem('authToken');
       }
-    } catch (error) {
-      console.error('Auth check failed:', error);
+    } catch (error: any) {
+      // Only log error if it's not a normal "not authenticated" case
+      if (error.message !== "Authentication required" && error.message !== "Not authenticated") {
+        console.error('Auth check failed:', error);
+      }
       localStorage.removeItem('authToken');
     } finally {
       setLoading(false);
@@ -166,7 +170,17 @@ const AppContent: React.FC = () => {
     try {
       const response = await apiService.login(username, password);
       
-      // Check if this is a force password change scenario FIRST
+      // Check if account is locked FIRST
+      if (response.locked) {
+        return { 
+          success: false, 
+          error: response.message || `Account is temporarily locked. Please try again in ${response.data?.remainingMinutes || 30} minute(s).`,
+          locked: true,
+          remainingMinutes: response.data?.remainingMinutes || 30
+        };
+      }
+      
+      // Check if this is a force password change scenario
       // (This happens when password_hash is NULL)
       if (response.requiresPasswordChange) {
         setIsAuthenticated(true);
