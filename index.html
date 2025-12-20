@@ -5,7 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="Content-Security-Policy" content="upgrade-insecure-requests">
     <title>Shonra Admin - Affiliate Management</title>
-    <link rel="icon" type="image/x-icon" href="/backoffice/vite.svg">
+    <link rel="icon" type="image/x-icon" id="favicon-link" href="https://api.shonra.com/favicon.ico">
+    <script>
+      // Set favicon URL based on environment (local vs production)
+      (function() {
+        const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+        const apiUrl = isLocal ? 'http://localhost:3002' : 'https://api.shonra.com';
+        const faviconLink = document.getElementById('favicon-link');
+        if (faviconLink) {
+          faviconLink.href = `${apiUrl}/favicon.ico`;
+        }
+      })();
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
